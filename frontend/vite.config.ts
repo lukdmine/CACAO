@@ -7,22 +7,18 @@ import path from 'path'
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, __dirname, ''), ...process.env }
   const port = Number(env.FRONTEND_PORT ?? 5003)
-  const shared = process.argv.includes('--host')
+  // The path the app is served under, e.g. /cacao/ behind a proxy that mounts it there.
+  // Baked into the build: asset URLs, the API base and invite links all follow it.
+  const base = '/' + (env.VITE_BASE_PATH ?? '').replace(/^\/+|\/+$/g, '')
   return {
+    base: base === '/' ? '/' : base + '/',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
       },
     },
-    // `vite --host` (what ./start.sh runs) serves other machines. With the watcher and
-    // the HMR websocket on, every file save pushes an update to each browser that still
-    // has the page open, which network monitoring reads as this box contacting those
-    // IPs. Shared mode therefore serves the files and nothing else: no watcher, no
-    // websocket. Edits show up on a manual reload. `npm run dev` (localhost) keeps HMR.
-    server: shared
-      ? { port, allowedHosts: true, watch: null, hmr: false, ws: false }
-      : { port, allowedHosts: true },
+    server: { port: port, allowedHosts: true },
     preview: { port },
   }
 })

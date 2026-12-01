@@ -24,10 +24,48 @@ from uvicorn.config import LOGGING_CONFIG
 SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
-from api import create_app
+from api import create_app, frontend_is_built
+from api.authdb import ROLES, AuthError, AuthStore
 from api.helpers import PROBLEMS_DIR
 
-app = create_app()
+# Accounts, sessions and invite links. Gitignored; back it up with the problems.
+AUTH_DB = Path(os.getenv("AUTH_DB", SCRIPT_DIR / "auth.db"))
+
+
+def open_auth_store() -> AuthStore:
+    """AUTH_DEFAULT_ROLE and AUTH_ANONYMOUS_READ seed a new database only; after that
+    an admin changes the settings in the UI."""
+    default_role = os.getenv("AUTH_DEFAULT_ROLE", "read")
+    return AuthStore(
+        AUTH_DB,
+        default_role=default_role if default_role in ROLES else "read",
+        anonymous_read=os.getenv("AUTH_ANONYMOUS_READ", "1").lower() not in ("0", "false", "no"),
+    )
+
+
+def create_admin(username: str) -> int:
+    """Create the first admin, or reset an existing account's password and make it
+    an admin (the way back in when the only admin's password is lost)."""
+    import getpass
+
+    password = getpass.getpass(f"Password for {username}: ")
+    if password != getpass.getpass("Repeat it: "):
+        print("The passwords differ; nothing changed.")
+        return 1
+    try:
+        user, created = open_auth_store().ensure_admin(username, password)
+    except AuthError as e:
+        print(f"{e}; nothing changed.")
+        return 1
+    print(
+        f"Created admin {user['username']}." if created
+        else f"{user['username']} is an admin with the new password; its sessions are ended."
+    )
+    return 0
+
+
+auth_store = open_auth_store()
+app = create_app(auth_store=auth_store)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="CUDA Agentic Optimizer API Server")
@@ -43,13 +81,33 @@ if __name__ == "__main__":
         help="Port to listen on (env: PORT)",
     )
     parser.add_argument("--reload", action="store_true", help="Enable auto-reload")
+    parser.add_argument(
+        "--create-admin",
+        metavar="NAME",
+        help="Create an admin account (or reset NAME's password and make it admin), then exit",
+    )
     args = parser.parse_args()
 
-    frontend_port = os.getenv("FRONTEND_PORT", "5003")
+    if args.create_admin:
+        sys.exit(create_admin(args.create_admin))
+
     print("\n  CUDA Agentic Optimizer API")
     print(f"  Serving problems from: {PROBLEMS_DIR}")
-    print(f"  Frontend: http://localhost:{frontend_port}")
-    print(f"  API: http://{args.host}:{args.port}\n")
+    if frontend_is_built():
+        print(f"  UI: http://localhost:{args.port} (built frontend/dist)")
+    else:
+        print("  UI: not built. Run `npm run build` in frontend/, or `npm run dev` for")
+        print(f"      the dev server on http://localhost:{os.getenv('FRONTEND_PORT', '5003')}")
+    print(f"  API: http://{args.host}:{args.port}")
+    if auth_store.user_count():
+        s = auth_store.settings()
+        print(
+            f"  Auth: on ({auth_store.user_count()} account(s); logged-out visitors "
+            f"{'can read' if s['anonymous_read'] else 'see only the login page'})\n"
+        )
+    else:
+        print("  Auth: OFF, no accounts yet. Anyone who can reach this port can start runs.")
+        print("        Create the first admin: python server.py --create-admin NAME\n")
 
     reload_dirs = [str(SCRIPT_DIR)] if args.reload else None
     reload_excludes = ["frontend", "KTT", "problems", "*.so"] if args.reload else None

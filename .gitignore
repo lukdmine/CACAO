@@ -258,3 +258,7 @@ problems/*/inputs.hpp
 problems/*/inputs/*.bin
 
 docs/local/
+
+# Accounts and sessions (api/authdb.py)
+auth.db
+auth.db-journal

@@ -157,7 +157,7 @@ npm install
 npm run dev                         # http://localhost:5003
 ```
 
-The frontend polls `http://localhost:8003`. Override ports via `PORT` / `FRONTEND_PORT` (see `.env.example`) and the backend URL via `VITE_API_BASE` (see `frontend/.env.example`). Multiple problems can run concurrently on different GPUs.
+With a production build in `frontend/dist` (`npm run build`, which `./start.sh` runs), the backend serves the UI itself on port 8003 and the dev server is not needed. The dev server polls `http://localhost:8003`. Override ports via `PORT` / `FRONTEND_PORT` (see `.env.example`) and the backend URL via `VITE_API_BASE` (see `frontend/.env.example`). Multiple problems can run concurrently on different GPUs.
 
 ## Running a Framework Driver Standalone
 
