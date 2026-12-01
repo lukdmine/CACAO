@@ -63,13 +63,87 @@ injects the missing field before `nodes/profile.py` launches the driver.
 cd frontend
 
 npm install
-npm run dev       # dev server at http://localhost:5003
-npm run build     # production build
+npm run dev       # dev server at http://localhost:5003 (HMR; needs the Python server)
+npm run build     # production build into frontend/dist
 npm run lint      # ESLint
 npm run preview   # preview production build
 ```
 
-The frontend polls `http://localhost:8003` — start the Python server first.
+**The backend serves the built frontend.** When `frontend/dist/index.html` exists,
+`api.create_app` mounts that directory at `/`, after the routers (all under `/api`), so
+`python server.py` alone gives the UI and the API on port 8003. `./start.sh` builds and
+then starts only the backend; no Vite process runs, so nothing watches the source tree
+and no HMR websocket stays open to the browsers that loaded the page (pushes over that
+socket were tripping network monitoring). Page and asset requests land in `server.log`
+with the API calls. `./start.sh --no-host` is the development mode: backend plus
+`npm run dev` on localhost. `dist/` is gitignored, so a fresh clone has no UI until it
+is built, and a frontend edit needs a rebuild to show up in shared mode.
+
+### Accounts and roles
+
+`python server.py` always runs with auth (`api/auth.py`, `api/authdb.py`); `create_app()`
+with no `auth_store`, which is what the tests build, has none. Accounts, sessions, invite
+links and the two settings live in one SQLite file, `auth.db` in the repo root
+(gitignored; `AUTH_DB` moves it).
+
+**One rule, in middleware, not per route**, so a route added later is covered without
+anyone remembering to protect it (`tests/test_auth.py` walks the route table to hold
+that):
+
+| Request | Needs |
+|---|---|
+| `/api/auth/*` | nothing (the routes check for themselves) |
+| `/api/admin/*` | `admin` |
+| `GET` / `HEAD` | `read`, or nothing while the `anonymous_read` setting is on |
+| anything else | `write` |
+
+Roles are ordered `read < write < admin` and are read with the session on every
+request, so a demotion or a removed account takes effect on the person's next call.
+The last admin cannot be demoted or deleted.
+
+**Setup mode.** Until the first account exists the server behaves as it did before auth
+(open), except that `/api/admin` stays closed, and the toolbar shows "Open access".
+`python server.py --create-admin NAME` creates the first admin; on an existing name it
+resets the password and makes the account an admin, which is the way back in when the
+only admin's password is lost.
+
+**Accounts come from invite links only.** An admin creates a link in the admin page
+(Toolbar user menu, Administration); it is `/?link=<token>`, single-use, with an expiry,
+and carries a role or follows the `default_role` setting at the time it is used. A
+password reset is the same mechanism with `kind = 'reset'`. There is no email.
+
+**What is stored.** Passwords as scrypt hashes (stdlib `hashlib`, no extra dependency);
+session and link tokens as SHA-256 digests, so a link can be shown exactly once and a
+copy of `auth.db` can neither log in nor redeem an invite. The session cookie is
+HttpOnly, SameSite=Lax, and Secure when the request arrived over HTTPS
+(`X-Forwarded-Proto` is honoured, for a TLS-terminating proxy). **Over plain HTTP the
+password and the cookie cross the network readable**, so anything beyond localhost
+wants HTTPS in front.
+
+**Cross-origin.** With auth on, CORS names the dev server's origin (any host on
+`FRONTEND_PORT`, plus `CORS_ORIGINS`) with credentials instead of `*`, and a
+state-changing request whose `Origin` is neither the server's own nor one of those is
+refused. SameSite alone does not stop another service on the same host under a
+different port.
+
+The settings (`default_role`, `anonymous_read`) are edited in the admin page and stored
+in `auth.db`; `AUTH_DEFAULT_ROLE` and `AUTH_ANONYMOUS_READ` only seed a new database.
+The frontend hides what a role cannot do (`store/authStore.ts`: `useCanWrite`), which is
+cosmetic: the middleware is the control. Logins, failed logins and every state-changing
+request are logged to `server.log` with the username.
+
+A production build calls the API on its own origin; the dev server calls port 8003 on
+whatever host served the page. `VITE_API_BASE` overrides both.
+
+**Behind a reverse proxy, under a path.** To serve the app at `https://host/cacao/`, set
+`VITE_BASE_PATH=/cacao/` in `frontend/.env` before building (asset URLs, the API base
+and invite links follow it) and `PUBLIC_BASE_PATH=/cacao` in `.env` (it scopes the
+session cookie to the app, so other services on the host do not receive it). The proxy
+strips the prefix and must pass three headers: `Host` (the origin check compares it with
+`Origin`, and without it every state-changing request is refused), `X-Forwarded-Proto`
+(the Secure cookie flag) and `X-Real-IP` or `X-Forwarded-For` (the login throttle and
+`server.log`). The address headers are believed only when the request arrives from
+loopback, so bind the server to `127.0.0.1` there.
 
 ---
 
@@ -465,6 +539,8 @@ that comparison stays single-shot.
 | `api/tree.py` | Tree scanning (with a light `finalize` summary), status (with a per-run `phase`), and GPU endpoints |
 | `api/optimizer.py` | `/run`, `/stop`, `/resume` with per-GPU locking |
 | `api/branches.py` | Branch control (stop, resume, message, change-decision, config, iterations, delete); all but iterations answer 409 while finalize runs |
+| `api/auth.py` | The access rule (middleware), `/api/auth/*` (login, logout, password, invite and reset links) and `/api/admin/*` (users, invites, settings) |
+| `api/authdb.py` | `AuthStore`: the SQLite file behind accounts, sessions, links and settings |
 | `api/finalize.py` | `POST`/`GET /api/problems/{name}/finalize`: start a finalize-only process, report its state (`not_run`, `finalizing`, `stopped`, `failed`, `stale`, `up_to_date`) |
 
 Multiple problems can run concurrently on different GPUs (per-GPU `RunEntry` registry).

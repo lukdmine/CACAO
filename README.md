@@ -65,10 +65,13 @@ A visual dashboard for tracking, controlling, and inspecting optimization runs i
 python server.py                    # binds 0.0.0.0:8003 — see Security model
 
 # Terminal 2: Frontend
-cd frontend && npm install && npm run dev   # http://localhost:5003
+cd frontend && npm install && npm run dev   # dev server, http://localhost:5003
+# or: npm run build, after which `python server.py` serves the UI on :8003
 ```
 
-Or launch both in one tmux session with `./start.sh` (backend logs to `server.log`).
+Or run `./start.sh`: it builds the frontend and starts the backend in a tmux session, serving the UI and the API together on port 8003 (logs to `server.log`). `./start.sh --no-host` starts the backend plus the Vite dev server on localhost instead.
+
+**Accounts.** Until an account exists the UI and API are open to anyone who can reach the port. Create the first admin with `python server.py --create-admin NAME`; from then on changing anything needs a login, and the admin invites people with single-use links and assigns each one a role (read, write or admin) from the Administration page in the toolbar's user menu. Whether logged-out visitors may read is a setting there too. Passwords and the session cookie are only protected in transit over HTTPS.
 
 Features: tree visualization of optimization branches, live log streaming, llm outputs, NCU metrics, problem creation dialog.
 

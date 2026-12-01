@@ -1,3 +1,4 @@
+import { useCanWrite } from '@/store/authStore';
 import { useState, type ReactNode } from 'react';
 import { useSelectedNode } from '@/store/appStore';
 import { useAppStore } from '@/store/appStore';
@@ -55,6 +56,7 @@ export function DetailPanel() {
     const node = useSelectedNode();
     const selectNode = useAppStore((s) => s.selectNode);
     const activeProblem = useAppStore((s) => s.activeProblem);
+    const canWrite = useCanWrite();
     const runStatus = useAppStore((s) => s.runStatus);
     const treeNodes = useAppStore((s) => s.treeNodes);
     const isRunning = runStatus === 'running';
@@ -214,7 +216,7 @@ export function DetailPanel() {
                 {/* Header: the name, then status and the headline numbers as one line. */}
                 <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1">
-                        <h2 className="text-base font-medium leading-tight">{node.strategy.name}</h2>
+                        <h2 className="text-sm font-medium leading-tight">{node.strategy.name}</h2>
                         <Facts
                             className="text-xs text-muted-foreground"
                             items={[
@@ -246,28 +248,28 @@ export function DetailPanel() {
                     </button>
                 </div>
 
-                {/* Branch controls */}
-                {!isRoot && (
-                    <div className="-ml-2 flex flex-wrap items-center gap-0.5">
+                {/* Branch controls: hidden from anyone who may not change a run. */}
+                {!isRoot && canWrite && (
+                    <div className="-ml-2 -mt-3 flex flex-wrap items-center gap-0.5">
                         {isActive && !isStopped && (
-                            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={handleStop} disabled={isStopping}>
-                                {isStopping ? <Loader2 size={10} className="mr-1 animate-spin" /> : <Square size={10} className="mr-1" />}
+                            <Button size="sm" variant="ghost" onClick={handleStop} disabled={isStopping}>
+                                {isStopping ? <Loader2 size={10} className="animate-spin" /> : <Square size={10} />}
                                 {isStopping ? 'Stopping...' : 'Stop'}
                             </Button>
                         )}
                         {isStopped && (
-                            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={handleResume} disabled={isResuming}>
-                                {isResuming ? <Loader2 size={10} className="mr-1 animate-spin" /> : <Play size={10} className="mr-1" />}
+                            <Button size="sm" variant="ghost" onClick={handleResume} disabled={isResuming}>
+                                {isResuming ? <Loader2 size={10} className="animate-spin" /> : <Play size={10} />}
                                 {isResuming ? 'Resuming...' : 'Resume'}
                             </Button>
                         )}
                         <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 text-xs text-muted-foreground"
+                            className="text-muted-foreground"
                             onClick={() => { setEditingMaxIter(true); setMaxIterValue(String(node.max_iter)); }}
                         >
-                            <Settings2 size={10} className="mr-1" />
+                            <Settings2 size={10} />
                             Max iter: {node.max_iter}
                         </Button>
                         {isDeletableLeaf && (
@@ -275,12 +277,12 @@ export function DetailPanel() {
                                 <Button
                                     size="sm"
                                     variant="ghost"
-                                    className="h-7 text-xs text-red-400/80 hover:bg-red-500/10 hover:text-red-300"
+                                    className="text-red-400/80 hover:bg-red-500/10 hover:text-red-300"
                                     disabled={isRunning}
                                     style={isRunning ? { pointerEvents: "none" } : {}}
                                     onClick={() => setConfirmDelete(true)}
                                 >
-                                    <Trash2 size={10} className="mr-1" />
+                                    <Trash2 size={10} />
                                     Delete
                                 </Button>
                             </div>
@@ -313,7 +315,7 @@ export function DetailPanel() {
                 </Dialog>
 
                 {/* Message input */}
-                {!isRoot && (isActive || isStopped) && (
+                {!isRoot && canWrite && (isActive || isStopped) && (
                     <div className="flex gap-1.5">
                         <input
                             value={messageText}
@@ -346,7 +348,7 @@ export function DetailPanel() {
                 )}
 
                 {/* Strategy */}
-                <div className="space-y-2.5 text-sm">
+                <div className="space-y-2.5 text-xs">
                     <div>
                         <Caption>Description</Caption>
                         <p className="mt-0.5">{node.strategy.description}</p>
@@ -445,11 +447,11 @@ export function DetailPanel() {
                                         id={`iter-item-${iter.iter_num}`}
                                         value={`iter-${iter.iter_num}`}
                                     >
-                                        <AccordionTrigger className="py-2 text-sm hover:no-underline">
+                                        <AccordionTrigger className="py-2 text-xs hover:no-underline">
                                             <Facts
                                                 className="text-xs"
                                                 items={[
-                                                    <span key="name" className="text-sm text-foreground">Iteration {iter.iter_num}</span>,
+                                                    <span key="name" className="text-foreground">Iteration {iter.iter_num}</span>,
                                                     iter.decision && (
                                                         <span key="decision" className={decisionTone(iter.decision.action)}>
                                                             {iter.decision.action}
@@ -620,14 +622,14 @@ export function DetailPanel() {
                                                 {/* The override lives after everything it overrides. A real button,
                                                     because a text link here was missed; neutral, because amber made
                                                     it look like a status. */}
-                                                {canChange && (
+                                                {canChange && canWrite && (
                                                     <Button
                                                         size="sm"
                                                         variant="outline"
-                                                        className="h-7 text-xs"
+                                                       
                                                         onClick={() => { setChangeIter(iter.iter_num); setChangeMessage(''); }}
                                                     >
-                                                        <RefreshCw size={11} className="mr-1" />
+                                                        <RefreshCw size={11} />
                                                         {iter.decision ? 'Change decision' : 'Retry iteration'}
                                                     </Button>
                                                 )}
@@ -688,7 +690,7 @@ export function DetailPanel() {
                             onClick={handleChangeDecision}
                             disabled={isChanging}
                         >
-                            <RefreshCw size={12} className="mr-1" />
+                            <RefreshCw size={12} />
                             {isChanging ? 'Applying...' : isChangeRevert ? 'Revert & Redo' : 'Continue'}
                         </Button>
                     </DialogFooter>
@@ -712,7 +714,7 @@ export function DetailPanel() {
                             onClick={handleDelete}
                             disabled={isDeleting}
                         >
-                            <Trash2 size={12} className="mr-1" />
+                            <Trash2 size={12} />
                             {isDeleting ? 'Deleting...' : 'Delete'}
                         </Button>
                     </DialogFooter>

@@ -599,8 +599,8 @@ export function NewProblemDialog({ onCreated, mode = 'create', editProblemName, 
         }}>
             <DialogTrigger asChild>
                 {trigger || (
-                    <Button variant="outline" className="w-full text-sm" size="sm">
-                        <Plus size={14} className="mr-1.5" />
+                    <Button variant="outline" className="w-full" size="sm">
+                        <Plus size={14} />
                         New Problem
                     </Button>
                 )}
@@ -860,11 +860,11 @@ export function NewProblemDialog({ onCreated, mode = 'create', editProblemName, 
                                 <div className="flex items-center justify-between">
                                     <Label>Arguments</Label>
                                     <div className="flex gap-2">
-                                        <Button size="sm" variant="outline" className="text-xs h-6" onClick={addScalar}>
-                                            <Plus size={12} className="mr-1" /> Scalar
+                                        <Button size="sm" variant="outline" className="h-6" onClick={addScalar}>
+                                            <Plus size={12} /> Scalar
                                         </Button>
-                                        <Button size="sm" variant="outline" className="text-xs h-6" onClick={addBuffer}>
-                                            <Plus size={12} className="mr-1" /> Buffer
+                                        <Button size="sm" variant="outline" className="h-6" onClick={addBuffer}>
+                                            <Plus size={12} /> Buffer
                                         </Button>
                                     </div>
                                 </div>
@@ -1390,7 +1390,7 @@ export function NewProblemDialog({ onCreated, mode = 'create', editProblemName, 
                                     <p key={i} className="text-xs text-amber-100/90 pl-5">{w}</p>
                                 ))}
                                 <div className="pl-5 pt-1">
-                                    <Button size="sm" variant="outline" className="h-6 text-xs"
+                                    <Button size="sm" variant="outline" className="h-6"
                                         onClick={() => { setOpen(false); reset(); onCreated?.(form.slug); }}>
                                         Close anyway
                                     </Button>
@@ -1403,7 +1403,7 @@ export function NewProblemDialog({ onCreated, mode = 'create', editProblemName, 
                             <div>
                                 {step > 0 && (
                                     <Button variant="outline" size="sm" onClick={() => setStep(step - 1)}>
-                                        <ChevronLeft size={14} className="mr-1" /> Back
+                                        <ChevronLeft size={14} /> Back
                                     </Button>
                                 )}
                             </div>
@@ -1413,11 +1413,11 @@ export function NewProblemDialog({ onCreated, mode = 'create', editProblemName, 
                                 </Button>
                                 {step < STEPS.length - 1 ? (
                                     <Button size="sm" onClick={() => setStep(step + 1)}>
-                                        Next <ChevronRight size={14} className="ml-1" />
+                                        Next <ChevronRight size={14} />
                                     </Button>
                                 ) : (
                                     <Button size="sm" onClick={handleSubmit} disabled={submitting || !form.slug || !form.name || !form.ref_function || !form[refKind.field]}>
-                                        {submitting && <Loader2 size={14} className="mr-1 animate-spin" />}
+                                        {submitting && <Loader2 size={14} className="animate-spin" />}
                                         {mode === 'create' ? 'Create Problem' : 'Save Changes'}
                                     </Button>
                                 )}
