@@ -1,9 +1,7 @@
 const DEFAULT_API_PORT = 8003;
 
-// An explicit VITE_API_BASE always wins. A production build is served by the backend
-// itself (api/__init__.py mounts frontend/dist), so the API is this page's own origin,
-// whatever port the server was started on. Under the Vite dev server the backend is
-// assumed to sit on DEFAULT_API_PORT of whatever host served this page. Hardcoding 127.0.0.1 breaks as
+// An explicit VITE_API_BASE always wins; otherwise the backend is assumed to sit on
+// DEFAULT_API_PORT of whatever host served this page. Hardcoding 127.0.0.1 breaks as
 // soon as the page is opened over a LAN or WSL address, because the browser then has
 // to cross from a private origin into loopback — which Chrome's local-network rules
 // and VPN loopback interception both refuse.
@@ -11,8 +9,6 @@ function resolveApiBase(): string {
     const configured = import.meta.env.VITE_API_BASE;
     if (configured) return configured;
     if (typeof window === 'undefined') return `http://127.0.0.1:${DEFAULT_API_PORT}`;
-    // BASE_URL carries the path a proxy mounts the app under ("/cacao/"), or "/".
-    if (import.meta.env.PROD) return window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, '');
     const { protocol, hostname } = window.location;
     return `${protocol}//${hostname}:${DEFAULT_API_PORT}`;
 }
@@ -21,50 +17,17 @@ const API_BASE = resolveApiBase();
 
 // The one place a non-2xx becomes an Error, so a status-specific message or
 // FastAPI's `detail` field only has to be unpacked once.
-export class ApiError extends Error {
-    status: number;
-    // FastAPI's `detail` when the body carried one: a sentence fit to show the user.
-    detail: string | null;
-    constructor(status: number, body: string) {
-        super(`API ${status}: ${body}`);
-        this.status = status;
-        let detail: string | null = null;
-        try {
-            const parsed = JSON.parse(body);
-            if (typeof parsed?.detail === 'string') detail = parsed.detail;
-        } catch { /* not JSON */ }
-        this.detail = detail;
-    }
-}
-
-/** What to show for a failed call: the server's own sentence when it sent one. */
-export function errorMessage(e: unknown, fallback: string): string {
-    if (e instanceof ApiError && e.detail) return e.detail;
-    return fallback;
-}
-
-// The auth store registers itself here (it imports this module, so the dependency
-// cannot run the other way). Called on any 401: the session ended or never existed.
-let onUnauthorized: (() => void) | null = null;
-export function setUnauthorizedHandler(handler: () => void) {
-    onUnauthorized = handler;
-}
-
 async function throwIfNotOk(res: Response): Promise<void> {
     if (res.ok) return;
     const body = await res.text();
-    if (res.status === 401 && !res.url.includes('/api/auth/')) onUnauthorized?.();
-    throw new ApiError(res.status, body);
+    throw new Error(`API ${res.status}: ${body}`);
 }
 
 /**
  * Typed fetch wrapper for the backend API.
  */
-export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
+async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
     const res = await fetch(`${API_BASE}${path}`, {
-        // The session cookie. Same-origin in a production build; the dev server is a
-        // different origin (port), where the cookie is only sent when asked for.
-        credentials: 'include',
         ...options,
         headers: {
             'Content-Type': 'application/json',
@@ -138,7 +101,7 @@ export async function uploadProblemInput(
     const q = caseName ? `?case=${encodeURIComponent(caseName)}` : '';
     const res = await fetch(
         `${API_BASE}/api/problems/${name}/inputs/${encodeURIComponent(buffer)}${q}`,
-        { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/octet-stream' }, body: file },
+        { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file },
     );
     await throwIfNotOk(res);
     return res.json() as Promise<{ status: string; buffer: string; file_name: string; bytes: number }>;
@@ -182,7 +145,6 @@ export interface Conditional<T> {
 
 async function apiFetchConditional<T>(path: string, etag: string | null): Promise<Conditional<T>> {
     const res = await fetch(`${API_BASE}${path}`, {
-        credentials: 'include',
         headers: etag ? { 'If-None-Match': etag } : undefined,
     });
     if (res.status === 304) {

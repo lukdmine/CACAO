@@ -10,9 +10,7 @@ import { runProblem, resumeProblem, stopProblem, finalizeProblem } from '@/api/c
 import type { FinalizeState } from '@/api/client';
 import { refreshTree, useFinalize, useFinalizeData } from '@/api/hooks';
 import { toast } from 'sonner';
-import { UserMenu } from '@/components/Auth/UserMenu';
-import { useCanWrite, useWriteBlockedReason } from '@/store/authStore';
-import { Play, RotateCcw, PanelLeft, Wifi, WifiOff, Square, Loader2, Coins, Archive, Sparkles, CircleCheck } from 'lucide-react';
+import { Play, RotateCcw, PanelLeft, Cpu, Wifi, WifiOff, Square, Loader2, Coins, Archive, Sparkles, CircleCheck } from 'lucide-react';
 
 const FINALIZE_LABEL: Record<FinalizeState, string> = {
     not_run: 'Finalize',
@@ -48,9 +46,6 @@ export function Toolbar() {
     const selectedModel = useAppStore((s) => s.selectedModel);
     const setSelectedProvider = useAppStore((s) => s.setSelectedProvider);
     const setSelectedModel = useAppStore((s) => s.setSelectedModel);
-
-    const canWrite = useCanWrite();
-    const writeBlocked = useWriteBlockedReason();
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isStopping, setIsStopping] = useState(false);
@@ -156,13 +151,16 @@ export function Toolbar() {
             )}
 
             {/* Problem name */}
-            <span className="font-semibold text-sm">{activeProblem ?? 'No problem selected'}</span>
+            <div className="flex items-center gap-2">
+                <Cpu size={16} className="text-muted-foreground" />
+                <span className="font-semibold text-sm">{activeProblem ?? 'No problem selected'}</span>
+            </div>
 
             {/* Model selection */}
             {activeProblem && runStatus !== 'running' && availableModels && (
                 <div className="flex items-center gap-1.5">
                     <Select value={selectedProvider ?? ''} onValueChange={setSelectedProvider}>
-                        <SelectTrigger size="sm" className="min-w-[90px]">
+                        <SelectTrigger size="sm" className="h-7 text-xs min-w-[90px]">
                             <SelectValue placeholder="Provider" />
                         </SelectTrigger>
                         <SelectContent>
@@ -172,7 +170,7 @@ export function Toolbar() {
                         </SelectContent>
                     </Select>
                     <Select value={selectedModel ?? ''} onValueChange={setSelectedModel}>
-                        <SelectTrigger size="sm" className="min-w-[140px]">
+                        <SelectTrigger size="sm" className="h-7 text-xs min-w-[140px]">
                             <SelectValue placeholder="Model" />
                         </SelectTrigger>
                         <SelectContent>
@@ -189,24 +187,22 @@ export function Toolbar() {
                 <div className="flex items-center gap-1.5">
                     <Button
                         size="sm"
-                       
+                        className="text-xs h-7"
                         onClick={handleRunClick}
-                        disabled={isSubmitting || !connected || !canWrite}
-                        title={writeBlocked ?? undefined}
+                        disabled={isSubmitting || !connected}
                     >
-                        {hasExistingRun ? <RotateCcw size={12} /> : <Play size={12} />}
+                        {hasExistingRun ? <RotateCcw size={12} className="mr-1" /> : <Play size={12} className="mr-1" />}
                         {hasExistingRun ? 'Rerun' : 'Run'}
                     </Button>
                     {hasExistingRun && (
                         <Button
                             size="sm"
                             variant="outline"
-                           
+                            className="text-xs h-7"
                             onClick={handleResume}
-                            disabled={isSubmitting || !connected || !canWrite}
-                        title={writeBlocked ?? undefined}
+                            disabled={isSubmitting || !connected}
                         >
-                            <Play size={12} />
+                            <Play size={12} className="mr-1" />
                             Resume
                         </Button>
                     )}
@@ -221,13 +217,13 @@ export function Toolbar() {
                             <Button
                                 size="sm"
                                 variant="outline"
-                               
+                                className="text-xs h-7"
                                 onClick={() => void handleFinalize()}
-                                disabled={isSubmitting || !connected || !canWrite || isFinalizing || finalizeBlockedReason !== null}
+                                disabled={isSubmitting || !connected || isFinalizing || finalizeBlockedReason !== null}
                             >
                                 {isFinalizing
-                                    ? <Loader2 size={12} className="animate-spin" />
-                                    : <Sparkles size={12} />}
+                                    ? <Loader2 size={12} className="mr-1 animate-spin" />
+                                    : <Sparkles size={12} className="mr-1" />}
                                 {FINALIZE_LABEL[finalizeState]}
                             </Button>
                         </span>
@@ -249,9 +245,8 @@ export function Toolbar() {
                     <Button
                         size="sm"
                         variant="destructive"
-                       
-                        disabled={isStopping || !canWrite}
-                        title={writeBlocked ?? undefined}
+                        className="text-xs h-7"
+                        disabled={isStopping}
                         onClick={async () => {
                             if (!activeProblem || isStopping) return;
                             setIsStopping(true);
@@ -268,11 +263,19 @@ export function Toolbar() {
                         }}
                     >
                         {isStopping
-                            ? <><Loader2 size={10} className="animate-spin" />Stopping...</>
-                            : <><Square size={10} />Stop</>
+                            ? <><Loader2 size={10} className="mr-1 animate-spin" />Stopping...</>
+                            : <><Square size={10} className="mr-1" />Stop</>
                         }
                     </Button>
                 </div>
+            )}
+
+            {/* Status badge */}
+            {runStatus === 'completed' && (
+                <span className="flex items-center gap-1.5 text-xs text-emerald-400">
+                    <span className="inline-block size-1.5 rounded-full bg-emerald-400" />
+                    completed
+                </span>
             )}
 
             {/* Spacer */}
@@ -321,9 +324,6 @@ export function Toolbar() {
                 </div>
             </div>
 
-            <Separator orientation="vertical" className="h-5" />
-            <UserMenu />
-
             <Dialog open={confirmRerun} onOpenChange={setConfirmRerun}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
@@ -371,11 +371,11 @@ export function Toolbar() {
                                 void handleResume();
                             }}
                         >
-                            <Play size={12} />
+                            <Play size={12} className="mr-1" />
                             Resume instead
                         </Button>
                         <Button variant="destructive" size="sm" onClick={() => void startRun()}>
-                            <RotateCcw size={12} />
+                            <RotateCcw size={12} className="mr-1" />
                             Rerun from scratch
                         </Button>
                     </DialogFooter>
